@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "adapter": "legacy-fixture",
+  "base": "68d617c47c0c54f2f41f1a90c052eb58bf12eb222e2f04953fbf21db39afa36e",
+  "target": "encoder",
+  "A": [[0.1, 0.2, 0.3]],
+  "B": [[0.2], [0.1], [-0.1]],
+  "multiplier": 0.5
+}

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adapterblend"
+version = "0.1.0"
+description = "Deterministic low-rank adapter composition and in-batch routing runtime"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+adapterblend = "adapterblend.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
