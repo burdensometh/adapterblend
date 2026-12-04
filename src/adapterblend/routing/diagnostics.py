@@ -15,6 +15,7 @@ class GroupDiagnostic:
     namespaces: tuple[str, ...]
     positions: tuple[int, ...]
     composition_revisions: tuple[str, ...]
+    tenant: str = "default"
 
     def as_payload(self) -> dict[str, object]:
         return {
@@ -24,6 +25,7 @@ class GroupDiagnostic:
             "namespaces": list(self.namespaces),
             "positions": list(self.positions),
             "composition_revisions": list(self.composition_revisions),
+            "tenant": self.tenant,
         }
 
 
@@ -39,6 +41,7 @@ def explain(plan: BatchPlan) -> tuple[GroupDiagnostic, ...]:
             composition_revisions=tuple(
                 binding.composition.revision_id for binding in group.bindings
             ),
+            tenant=group.tenant,
         )
         for index, group in enumerate(plan.groups)
     )

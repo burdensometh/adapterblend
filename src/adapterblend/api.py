@@ -19,6 +19,7 @@ from adapterblend.runtime.cache import NumericCache
 from adapterblend.runtime.errors import AdapterBlendError
 from adapterblend.runtime.executor import ExecutionRecord
 from adapterblend.runtime.session import RuntimeSession
+from adapterblend.tenancy import DEFAULT_TENANT, normalize_tenant
 from adapterblend.verify.witness import NumericWitness, create_witness
 
 
@@ -28,6 +29,7 @@ class BatchItem:
     input: tuple[float, ...]
     composition: str
     namespace: str = "default"
+    tenant: str = DEFAULT_TENANT
 
 
 @dataclass(frozen=True)
@@ -38,11 +40,13 @@ class BatchResult:
     revision_id: str | None
     cache_hit: bool
     error: dict[str, str] | None = None
+    tenant: str = DEFAULT_TENANT
 
     def as_payload(self) -> dict[str, object]:
         return {
             "request_id": self.request_id,
             "namespace": self.namespace,
+            "tenant": self.tenant,
             "output": serialize_vector(self.output) if self.output is not None else None,
             "revision_id": self.revision_id,
             "cache_hit": self.cache_hit,
@@ -74,16 +78,22 @@ class AdapterService:
         self,
         name: str,
         members: Iterable[CompositionMember],
+        *,
+        tenant: str = DEFAULT_TENANT,
     ) -> CompositionRevision:
-        return self.compositions.publish(name, CompositionSpec.create(members))
+        return self.compositions.publish(
+            name, CompositionSpec.create(members), tenant=normalize_tenant(tenant)
+        )
 
     def bind(self, item: BatchItem) -> RequestBinding:
-        revision = self.compositions.resolve(item.composition)
+        scope = normalize_tenant(item.tenant)
+        revision = self.compositions.resolve(item.composition, tenant=scope)
         return RequestBinding.create(
             item.request_id,
             item.input,
             revision,
             namespace=item.namespace,
+            tenant=scope,
         )
 
     def execute(self, items: Iterable[BatchItem], *, isolate_errors: bool = False) -> tuple[BatchResult, ...]:
@@ -106,6 +116,7 @@ class AdapterService:
                         revision_id=None,
                         cache_hit=False,
                         error=error.as_dict(),
+                        tenant=normalize_tenant(item.tenant),
                     )
                 )
         return tuple(results)
@@ -139,6 +150,7 @@ class AdapterService:
             {
                 "request_id": binding.request_id,
                 "namespace": binding.namespace,
+                "tenant": binding.tenant,
                 "input": serialize_vector(binding.input_vector),
                 "revision_id": binding.composition.revision_id,
             }
@@ -161,4 +173,5 @@ class AdapterService:
             output=record.output,
             revision_id=record.revision_id,
             cache_hit=record.cache_hit,
+            tenant=record.tenant,
         )

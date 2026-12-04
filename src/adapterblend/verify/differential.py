@@ -49,12 +49,13 @@ def compare_paths(
     reversed_bindings = tuple(reversed(values))
     reversed_records = execute_batch(model, plan_batch(reversed_bindings))
     reordered = {
-        (record.namespace, record.request_id): record for record in reversed_records
+        (record.tenant, record.namespace, record.request_id): record
+        for record in reversed_records
     }
     cases = []
     for binding, normal, from_cache in zip(values, direct, cached):
         explicit = explicit_reference(model, binding.composition.resolved, binding.input_vector)
-        from_reordered = reordered[(binding.namespace, binding.request_id)]
+        from_reordered = reordered[(binding.tenant, binding.namespace, binding.request_id)]
         cases.append(
             DifferentialCase(
                 request_id=binding.scoped_id,

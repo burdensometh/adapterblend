@@ -4,6 +4,12 @@ AdapterBlend is a small, deterministic CPU runtime for importing LoRA-style low-
 
 The public API is `AdapterService`. A model contains named dense linear layers. An adapter version contains, for each targeted layer, matrices `down` (`rank × input`) and `up` (`output × rank`) plus `alpha`; its effective scale is `alpha / rank`. A composition is an ordered set of immutable adapter version IDs and finite coefficients. Requests bind to a published composition revision, not to a mutable name.
 
+## Tenant scoping
+
+Composition names, request binding, numeric caching, and archives are all scoped by a tenant. Two tenants may publish the same composition name without observing each other: each tenant keeps an independent revision history, and a name resolution only ever returns a revision owned by the requesting tenant. A revision ID remains directly resolvable across scopes, so a request bound before an update keeps executing its frozen revision while new requests resolve the tenant's latest revision. The tenant is part of the numeric cache key, so numerically identical work from different tenants never shares a cache entry, and the batch planner keeps equivalent work from different tenants in separate groups.
+
+Every entry point accepts a `tenant` keyword that defaults to `"default"`. Calls that omit it are indistinguishable from the pre-multi-tenancy behavior. Archives persist the owning tenant on each composition, request, and result; replay rebuilds the scoped catalog and restores the original ownership. Archive documents without a tenant field (written before multi-tenancy) are replayed into the default scope. The v1-to-v2 archive migration stamps default-scope ownership onto migrated data.
+
 ```bash
 python -m unittest discover -s tests -v
 python examples/demo.py

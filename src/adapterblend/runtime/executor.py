@@ -10,6 +10,7 @@ from adapterblend.model.graph import BaseModel
 from adapterblend.model.tensor import Vector, add_vectors, as_vector, matvec, serialize_vector
 from adapterblend.routing.binding import RequestBinding
 from adapterblend.routing.planner import BatchPlan
+from adapterblend.tenancy import DEFAULT_TENANT
 
 from .cache import NumericCache
 
@@ -22,11 +23,13 @@ class ExecutionRecord:
     equivalence_key: str
     output: Vector
     cache_hit: bool
+    tenant: str = DEFAULT_TENANT
 
     def as_payload(self) -> dict[str, object]:
         return {
             "request_id": self.request_id,
             "namespace": self.namespace,
+            "tenant": self.tenant,
             "revision_id": self.revision_id,
             "equivalence_key": self.equivalence_key,
             "output": serialize_vector(self.output),
@@ -59,7 +62,10 @@ def execute_one(
     cache: NumericCache | None = None,
 ) -> ExecutionRecord:
     vector = as_vector(binding.input_vector)
+    # The tenant is part of the cache identity: numerically identical work from
+    # different tenants must never share a cache entry.
     key = (
+        binding.tenant,
         model.fingerprint,
         binding.composition.resolved.equivalence_key,
         vector,
@@ -75,6 +81,7 @@ def execute_one(
                 binding.composition.resolved.equivalence_key,
                 cached,
                 True,
+                binding.tenant,
             )
     for layer in model.layers:
         vector = _run_layer(
@@ -93,6 +100,7 @@ def execute_one(
         binding.composition.resolved.equivalence_key,
         vector,
         False,
+        binding.tenant,
     )
 
 

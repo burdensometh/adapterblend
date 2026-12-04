@@ -16,6 +16,7 @@ class PlanGroup:
     equivalence_key: str
     positions: tuple[int, ...]
     bindings: tuple[RequestBinding, ...]
+    tenant: str = "default"
 
 
 @dataclass(frozen=True)
@@ -52,7 +53,7 @@ def plan_batch(
                 f"request {binding.scoped_id} uses {member_count} adapter members, "
                 f"limit is {rules.max_members_per_composition}"
             )
-        key = binding.composition.resolved.equivalence_key
+        key = (binding.tenant, binding.composition.resolved.equivalence_key)
         if key not in buckets:
             buckets[key] = []
             order.append(key)
@@ -61,9 +62,10 @@ def plan_batch(
         raise CapacityExceeded(f"batch creates {len(order)} groups, limit is {rules.max_groups}")
     groups = tuple(
         PlanGroup(
-            equivalence_key=key,
+            equivalence_key=key[1],
             positions=tuple(position for position, _ in buckets[key]),
             bindings=tuple(binding for _, binding in buckets[key]),
+            tenant=key[0],
         )
         for key in order
     )

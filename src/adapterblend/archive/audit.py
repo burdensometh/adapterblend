@@ -69,6 +69,23 @@ def audit_store(store: ArchiveStore) -> AuditReport:
                 raise ArchiveError("manifest adapter inventory differs from payload")
             if composition_ids != list(manifest.composition_revisions):
                 raise ArchiveError("manifest composition inventory differs from payload")
+            # Every request must resolve to a composition revision owned by the
+            # request's own tenant. Tenant-less entries belong to the default scope.
+            composition_owner = {
+                str(item.get("revision_id", "")): str(item.get("tenant", "default"))
+                for item in compositions
+                if isinstance(item, dict)
+            }
+            for request in requests:
+                if not isinstance(request, dict):
+                    raise ArchiveError("request entry must be an object")
+                request_tenant = str(request.get("tenant", "default"))
+                revision_id = str(request.get("revision_id", ""))
+                owner = composition_owner.get(revision_id)
+                if owner is None or owner != request_tenant:
+                    raise ArchiveError(
+                        "request tenant does not own its referenced composition revision"
+                    )
             valid += 1
         except ArchiveError as error:
             issues.append(AuditIssue(child.name, error.code, str(error)))

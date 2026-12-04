@@ -15,6 +15,7 @@ class TelemetrySnapshot:
     requests: int
     cache_hits: int
     by_namespace: dict[str, int]
+    by_tenant: dict[str, int]
     by_revision: dict[str, int]
     recent_request_ids: tuple[str, ...]
 
@@ -28,6 +29,7 @@ class TelemetrySnapshot:
             "cache_hits": self.cache_hits,
             "cache_hit_ratio": self.cache_hit_ratio,
             "by_namespace": dict(self.by_namespace),
+            "by_tenant": dict(self.by_tenant),
             "by_revision": dict(self.by_revision),
             "recent_request_ids": list(self.recent_request_ids),
         }
@@ -40,6 +42,7 @@ class RuntimeTelemetry:
         self._requests = 0
         self._cache_hits = 0
         self._namespaces: Counter[str] = Counter()
+        self._tenants: Counter[str] = Counter()
         self._revisions: Counter[str] = Counter()
         self._recent: deque[str] = deque(maxlen=recent_capacity)
         self._lock = RLock()
@@ -50,8 +53,11 @@ class RuntimeTelemetry:
                 self._requests += 1
                 self._cache_hits += int(record.cache_hit)
                 self._namespaces[record.namespace] += 1
+                self._tenants[record.tenant] += 1
                 self._revisions[record.revision_id] += 1
-                self._recent.append(f"{record.namespace}:{record.request_id}")
+                self._recent.append(
+                    f"{record.tenant}:{record.namespace}:{record.request_id}"
+                )
 
     def snapshot(self) -> TelemetrySnapshot:
         with self._lock:
@@ -59,6 +65,7 @@ class RuntimeTelemetry:
                 requests=self._requests,
                 cache_hits=self._cache_hits,
                 by_namespace=dict(sorted(self._namespaces.items())),
+                by_tenant=dict(sorted(self._tenants.items())),
                 by_revision=dict(sorted(self._revisions.items())),
                 recent_request_ids=tuple(self._recent),
             )
@@ -69,6 +76,7 @@ class RuntimeTelemetry:
             self._requests = 0
             self._cache_hits = 0
             self._namespaces.clear()
+            self._tenants.clear()
             self._revisions.clear()
             self._recent.clear()
             return before
