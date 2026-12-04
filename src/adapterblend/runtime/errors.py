@@ -20,6 +20,30 @@ class ShapeMismatch(ValidationError):
     code = "shape_mismatch"
 
 
+class LayerMappingError(ValidationError):
+    """A layer mapping document is malformed or does not bind to the given models."""
+
+    code = "layer_mapping_error"
+
+
+class MappingTargetConflict(LayerMappingError):
+    """Two source layers claim the same target layer."""
+
+    code = "mapping_target_conflict"
+
+
+class LayerContractMismatch(LayerMappingError):
+    """A mapped layer pair differs in shape or in concrete numerical values."""
+
+    code = "layer_contract_mismatch"
+
+
+class MigrationRejected(ValidationError):
+    """An adapter cannot be migrated under the supplied mapping."""
+
+    code = "migration_rejected"
+
+
 class UnknownAdapter(AdapterBlendError):
     code = "unknown_adapter"
 

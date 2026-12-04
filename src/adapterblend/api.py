@@ -11,6 +11,12 @@ from adapterblend.compose.catalog import CompositionCatalog, CompositionRevision
 from adapterblend.compose.spec import CompositionMember, CompositionSpec
 from adapterblend.importer.legacy import import_document
 from adapterblend.importer.loader import AdapterCatalog, AdapterVersion
+from adapterblend.migration import (
+    LayerMapping,
+    MigrationReceipt,
+    create_layer_mapping,
+    migrate_to_catalog,
+)
 from adapterblend.model.graph import BaseModel
 from adapterblend.model.tensor import Vector, serialize_vector
 from adapterblend.routing.binding import RequestBinding
@@ -69,6 +75,33 @@ class AdapterService:
 
     def import_adapter(self, payload: Mapping[str, object]) -> AdapterVersion:
         return self.adapters.import_payload(import_document(payload))
+
+    def register_layer_mapping(
+        self,
+        payload: Mapping[str, object],
+        source_model: BaseModel,
+    ) -> LayerMapping:
+        """Verify an explicit old-to-new layer mapping against both revisions.
+
+        The service's own model is the revision target. A mapping is only
+        accepted when each mapped layer keeps identical shapes and numerical
+        values; target conflicts and changed operators are rejected here.
+        """
+        return create_layer_mapping(payload, source_model, self.model)
+
+    def migrate_adapter(
+        self,
+        version: AdapterVersion,
+        mapping: LayerMapping,
+    ) -> tuple[AdapterVersion, MigrationReceipt]:
+        """Migrate one adapter version onto this service's model revision.
+
+        Returns a new content-addressed version installed in this catalog. The
+        source version is never mutated and remains replayable on its own
+        model; the migrated version carries provenance metadata linking it to
+        the source and to the mapping that authorized the rename.
+        """
+        return migrate_to_catalog(version, mapping, self.adapters)
 
     def publish_composition(
         self,
